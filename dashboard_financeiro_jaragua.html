@@ -1,0 +1,1193 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard Financeiro — Jaraguá do Sul</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<!-- SheetJS para leitura de Excel -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --bg: #0d0f14;
+    --surface: #14171f;
+    --surface2: #1c2030;
+    --border: #262c3d;
+    --accent: #4f8ef7;
+    --green: #3dd68c;
+    --red: #f75a5a;
+    --yellow: #f7c94f;
+    --text: #e8ecf5;
+    --muted: #7a85a0;
+    --card-shadow: 0 4px 24px rgba(0,0,0,0.4);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 14px; min-height: 100vh; }
+
+  .shell { display: grid; grid-template-columns: 230px 1fr; min-height: 100vh; }
+
+  /* SIDEBAR */
+  .sidebar {
+    background: var(--surface); border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; padding: 28px 0;
+    position: sticky; top: 0; height: 100vh; overflow-y: auto;
+  }
+  .sidebar-logo { padding: 0 24px 24px; border-bottom: 1px solid var(--border); }
+  .sidebar-logo .brand { font-family: 'DM Serif Display', serif; font-size: 20px; color: var(--text); }
+  .sidebar-logo .sub { font-size: 11px; color: var(--muted); margin-top: 3px; letter-spacing: .5px; text-transform: uppercase; }
+  .nav { padding: 16px 0; flex: 1; }
+  .nav-section { font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; padding: 8px 24px 4px; }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 24px; font-size: 13px; font-weight: 500; color: var(--muted);
+    cursor: pointer; border-left: 3px solid transparent; transition: all .15s;
+  }
+  .nav-item:hover { color: var(--text); background: var(--surface2); }
+  .nav-item.active { color: var(--accent); border-left-color: var(--accent); background: rgba(79,142,247,.08); }
+  .sidebar-footer { padding: 14px 24px; border-top: 1px solid var(--border); }
+  .today-badge { background: rgba(79,142,247,.1); border: 1px solid rgba(79,142,247,.2); border-radius: 8px; padding: 8px 12px; text-align: center; }
+  .today-badge .date-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+  .today-badge .date-val { font-size: 15px; font-weight: 700; color: var(--accent); margin-top: 2px; }
+
+  /* MAIN */
+  .main { padding: 32px 36px; overflow-y: auto; }
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* PAGE HEADER */
+  .page-header { margin-bottom: 24px; display: flex; align-items: flex-end; justify-content: space-between; }
+  .page-header h1 { font-family: 'DM Serif Display', serif; font-size: 28px; font-weight: 400; }
+  .page-header p { color: var(--muted); margin-top: 4px; font-size: 13px; }
+
+  /* CARDS */
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 24px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px; box-shadow: var(--card-shadow); }
+  .card-label { font-size: 11px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); margin-bottom: 8px; }
+  .card-value { font-size: 24px; font-weight: 700; color: var(--text); line-height: 1; }
+  .card-value.green { color: var(--green); }
+  .card-value.red { color: var(--red); }
+  .card-value.yellow { color: var(--yellow); }
+  .card-value.blue { color: var(--accent); }
+  .card-sub { font-size: 12px; color: var(--muted); margin-top: 6px; }
+
+  /* PANEL */
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 22px; box-shadow: var(--card-shadow); margin-bottom: 20px; }
+  .panel-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 16px; flex-wrap: wrap; gap: 10px; }
+  .panel-title { font-size: 15px; font-weight: 600; color: var(--text); }
+  .panel-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  /* BTN */
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 8px; font-size: 13px; font-weight: 500; cursor: pointer; border: none; transition: all .15s; font-family: inherit; }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: #3a7adf; }
+  .btn-success { background: var(--green); color: #0d1a12; }
+  .btn-success:hover { background: #2ec07a; }
+  .btn-danger { background: transparent; border: 1px solid var(--red); color: var(--red); }
+  .btn-danger:hover { background: var(--red); color: #fff; }
+  .btn-ghost { background: var(--surface2); color: var(--muted); border: 1px solid var(--border); }
+  .btn-ghost:hover { color: var(--text); }
+  .btn-warning { background: rgba(247,201,79,.15); border: 1px solid rgba(247,201,79,.3); color: var(--yellow); }
+  .btn-warning:hover { background: rgba(247,201,79,.3); }
+  .btn-sm { padding: 4px 10px; font-size: 12px; }
+
+  /* TABLE */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  thead th { background: var(--surface2); padding: 10px 14px; text-align: left; font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  tbody tr { border-bottom: 1px solid rgba(38,44,61,.5); transition: background .1s; }
+  tbody tr:hover { background: var(--surface2); }
+  tbody td { padding: 10px 14px; font-size: 13px; }
+  .badge { display: inline-block; padding: 2px 9px; border-radius: 20px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+  .badge-red    { background: rgba(247,90,90,.15);  color: var(--red);    border: 1px solid rgba(247,90,90,.3); }
+  .badge-yellow { background: rgba(247,201,79,.15); color: var(--yellow); border: 1px solid rgba(247,201,79,.3); }
+  .badge-green  { background: rgba(61,214,140,.15); color: var(--green);  border: 1px solid rgba(61,214,140,.3); }
+  .badge-blue   { background: rgba(79,142,247,.15); color: var(--accent); border: 1px solid rgba(79,142,247,.3); }
+
+  /* FORM */
+  .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; margin-bottom: 14px; }
+  .form-group { display: flex; flex-direction: column; gap: 5px; }
+  .form-label { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+  .form-control { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; color: var(--text); font-size: 13px; font-family: inherit; transition: border-color .15s; }
+  .form-control:focus { outline: none; border-color: var(--accent); }
+  .form-control::placeholder { color: var(--muted); }
+  select.form-control option { background: var(--surface2); }
+
+  /* SUMMARY BAR */
+  .summary-bar { background: linear-gradient(135deg, rgba(79,142,247,.08), rgba(61,214,140,.08)); border: 1px solid rgba(79,142,247,.15); border-radius: 12px; padding: 14px 20px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; flex-wrap: wrap; gap: 12px; }
+  .sum-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+  .sum-value { font-size: 22px; font-weight: 700; color: var(--green); }
+
+  .days-critical { color: var(--red); font-weight: 700; }
+  .days-warning  { color: var(--yellow); font-weight: 600; }
+  .days-ok       { color: var(--green); }
+
+  /* =========================================================
+     UPLOAD AREA
+  ========================================================= */
+  .upload-zone {
+    border: 2px dashed var(--border); border-radius: 16px; padding: 40px 20px;
+    text-align: center; cursor: pointer; transition: all .2s; position: relative;
+  }
+  .upload-zone:hover, .upload-zone.drag-over { border-color: var(--accent); background: rgba(79,142,247,.05); }
+  .upload-zone input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+  .upload-icon { font-size: 48px; margin-bottom: 12px; }
+  .upload-title { font-size: 16px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
+  .upload-sub { font-size: 13px; color: var(--muted); }
+  .upload-hint { font-size: 11px; color: var(--muted); margin-top: 10px; background: var(--surface2); border-radius: 8px; padding: 8px 14px; display: inline-block; }
+
+  .import-progress { display: none; margin-top: 16px; }
+  .progress-bar-wrap { background: var(--surface2); border-radius: 8px; height: 8px; overflow: hidden; margin-top: 8px; }
+  .progress-bar-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--green)); border-radius: 8px; transition: width .4s; }
+
+  .import-result { display: none; margin-top: 16px; }
+  .import-result.success { background: rgba(61,214,140,.1); border: 1px solid rgba(61,214,140,.25); border-radius: 10px; padding: 14px 18px; }
+  .import-result.error { background: rgba(247,90,90,.1); border: 1px solid rgba(247,90,90,.25); border-radius: 10px; padding: 14px 18px; }
+
+  /* MAPEAMENTO DE COLUNAS */
+  .col-map-grid { display: grid; grid-template-columns: 1fr 40px 1fr; gap: 8px 12px; align-items: center; }
+  .col-map-label { font-size: 12px; color: var(--text); font-weight: 500; }
+  .col-map-arrow { color: var(--accent); text-align: center; font-size: 16px; }
+  .col-preview-table { max-height: 260px; overflow-y: auto; }
+
+  /* LAST IMPORT INFO */
+  .import-badge { background: rgba(61,214,140,.1); border: 1px solid rgba(61,214,140,.25); border-radius: 8px; padding: 6px 12px; font-size: 12px; color: var(--green); display: inline-flex; align-items: center; gap: 6px; }
+
+  /* TOAST */
+  .toast { position: fixed; bottom: 24px; right: 24px; z-index: 999; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 18px; font-size: 13px; color: var(--text); box-shadow: 0 8px 32px rgba(0,0,0,.5); display: none; animation: slideUp .3s ease; min-width: 220px; }
+  @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+  /* MODAL */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.7); z-index: 100; display: none; align-items: center; justify-content: center; }
+  .modal-overlay.show { display: flex; }
+  .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 28px; width: 520px; max-width: 95vw; max-height: 90vh; overflow-y: auto; }
+  .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+  .modal-title { font-size: 17px; font-weight: 600; }
+  .modal-close { background: none; border: none; color: var(--muted); font-size: 20px; cursor: pointer; }
+
+  .empty-state { text-align: center; padding: 40px; color: var(--muted); font-size: 13px; }
+  .empty-icon { font-size: 36px; margin-bottom: 8px; }
+
+  .divider { height: 1px; background: var(--border); margin: 20px 0; }
+
+  /* GRID 2 COLS */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+
+  /* SCROLL TABLE */
+  .scroll-table { max-height: 400px; overflow-y: auto; }
+  .scroll-table thead th { position: sticky; top: 0; z-index: 1; }
+
+  @media print {
+    .sidebar, .btn, .form-grid, .no-print, .upload-zone { display: none !important; }
+    .shell { grid-template-columns: 1fr; }
+    body { background: #fff; color: #000; }
+    .card, .panel { border: 1px solid #ccc; box-shadow: none; background: #fff; }
+    .card-value, .panel-title, tbody td, thead th { color: #000 !important; }
+    .badge-red { color: #c00 !important; } .badge-yellow { color: #996 !important; } .badge-green { color: #060 !important; }
+    .card-sub, .muted { color: #666 !important; }
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="brand">📊 FinDash</div>
+      <div class="sub">Jaraguá do Sul</div>
+    </div>
+    <nav class="nav">
+      <div class="nav-section">Visão Geral</div>
+      <div class="nav-item active" onclick="showPage('dashboard')"><span>🏠</span> Dashboard</div>
+      <div class="nav-section">Financeiro</div>
+      <div class="nav-item" onclick="showPage('recebidos')"><span>💰</span> Recebidos</div>
+      <div class="nav-item" onclick="showPage('inadimplentes')"><span>⚠️</span> Inadimplentes</div>
+      <div class="nav-section">Dados</div>
+      <div class="nav-item" onclick="showPage('clientes')"><span>👥</span> Clientes</div>
+      <div class="nav-item" onclick="showPage('importar')"><span>📂</span> Importar Planilha</div>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="today-badge">
+        <div class="date-label">Hoje</div>
+        <div class="date-val" id="today-date">—</div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+
+    <!-- ============== DASHBOARD ============== -->
+    <div class="page active" id="page-dashboard">
+      <div class="page-header">
+        <div>
+          <h1>Dashboard</h1>
+          <p>Visão consolidada — atualizado em tempo real</p>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <span class="import-badge" id="last-import-info" style="display:none">📅 <span id="last-import-text"></span></span>
+          <button class="btn btn-ghost btn-sm no-print" onclick="window.print()">🖨️ Imprimir</button>
+        </div>
+      </div>
+
+      <div class="cards">
+        <div class="card">
+          <div class="card-label">Total Registros</div>
+          <div class="card-value blue" id="dc-total">0</div>
+          <div class="card-sub" id="dc-total-sub">da planilha importada</div>
+        </div>
+        <div class="card">
+          <div class="card-label">Faturas Vencidas</div>
+          <div class="card-value red" id="dc-vencidas">0</div>
+          <div class="card-sub" id="dc-vencidas-sub">em atraso</div>
+        </div>
+        <div class="card">
+          <div class="card-label">A Vencer (30 dias)</div>
+          <div class="card-value yellow" id="dc-avencer">0</div>
+          <div class="card-sub" id="dc-avencer-sub">próximos vencimentos</div>
+        </div>
+        <div class="card">
+          <div class="card-label">Total Recebido</div>
+          <div class="card-value green" id="dc-recebido">R$ 0,00</div>
+          <div class="card-sub" id="dc-recebido-sub">0 lançamentos</div>
+        </div>
+        <div class="card">
+          <div class="card-label">Saldo Devedor Total</div>
+          <div class="card-value red" id="dc-saldo-dev">R$ 0,00</div>
+          <div class="card-sub" id="dc-saldo-dev-sub">inadimplentes</div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="panel">
+          <div class="panel-header">
+            <div><div class="panel-title">Top Clientes em Atraso</div><div class="panel-sub">Maiores inadimplentes</div></div>
+          </div>
+          <div class="table-wrap">
+            <table><thead><tr><th>Cliente</th><th>Faturas</th><th>Dias Máx</th></tr></thead>
+            <tbody id="top-clients-table"></tbody></table>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-header">
+            <div><div class="panel-title">Vencimentos Próximos</div><div class="panel-sub">Próximos 30 dias</div></div>
+          </div>
+          <div class="table-wrap">
+            <table><thead><tr><th>Cliente</th><th>Vencimento</th><th>Status</th></tr></thead>
+            <tbody id="venc-proximos-table"></tbody></table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============== RECEBIDOS ============== -->
+    <div class="page" id="page-recebidos">
+      <div class="page-header">
+        <div><h1>Recebidos</h1><p>Registre pagamentos recebidos diariamente</p></div>
+      </div>
+
+      <div class="panel no-print">
+        <div class="panel-title" style="margin-bottom:14px">➕ Novo Recebimento</div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label">Cliente</label>
+            <input class="form-control" id="rec-cliente" placeholder="Nome do cliente" list="clientes-list">
+            <datalist id="clientes-list"></datalist>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Nr. Fatura</label>
+            <input class="form-control" id="rec-fatura" placeholder="Ex: 142886">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Valor Recebido (R$)</label>
+            <input class="form-control" id="rec-valor" type="number" placeholder="0,00" step="0.01" min="0">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Data Recebimento</label>
+            <input class="form-control" id="rec-data" type="date">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Forma de Cobrança</label>
+            <select class="form-control" id="rec-forma">
+              <option value="">Selecione...</option>
+              <option>Bradesco Boleto Jaragua</option>
+              <option>Bradesco Boleto Umuarama</option>
+              <option>Carteira (Jaragua)</option>
+              <option>Seguradora (Jaragua)</option>
+              <option>PIX</option>
+              <option>Transferência</option>
+              <option>Outro</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Observação</label>
+            <input class="form-control" id="rec-obs" placeholder="Opcional">
+          </div>
+        </div>
+        <button class="btn btn-success" onclick="addRecebido()">💾 Salvar Recebimento</button>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <div><div class="panel-title">Histórico de Recebimentos</div></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <input class="form-control" style="width:200px" id="rec-search" placeholder="🔍 Buscar..." oninput="renderRecebidos()">
+            <select class="form-control" id="rec-mes-filtro" onchange="renderRecebidos()" style="width:145px">
+              <option value="">Todos os meses</option>
+            </select>
+            <button class="btn btn-ghost btn-sm no-print" onclick="window.print()">🖨️</button>
+          </div>
+        </div>
+        <div class="summary-bar">
+          <div><div class="sum-label">Total Recebido (filtro)</div><div class="sum-value" id="rec-sum-valor">R$ 0,00</div></div>
+          <div style="text-align:right"><div class="sum-label">Lançamentos</div><div style="font-size:20px;font-weight:700;color:var(--accent)" id="rec-sum-count">0</div></div>
+        </div>
+        <div class="scroll-table">
+          <table>
+            <thead><tr><th>Data</th><th>Cliente</th><th>Nr. Fatura</th><th>Valor</th><th>Forma Cobrança</th><th>Obs</th><th class="no-print">Ação</th></tr></thead>
+            <tbody id="rec-table-body"></tbody>
+          </table>
+        </div>
+        <div id="rec-empty" class="empty-state" style="display:none"><div class="empty-icon">💳</div>Nenhum recebimento registrado ainda.</div>
+      </div>
+    </div>
+
+    <!-- ============== INADIMPLENTES ============== -->
+    <div class="page" id="page-inadimplentes">
+      <div class="page-header">
+        <div><h1>Inadimplentes</h1><p>Faturas vencidas — base importada e lançamentos manuais</p></div>
+      </div>
+      <div class="cards" style="grid-template-columns:repeat(3,1fr)">
+        <div class="card"><div class="card-label">Crítico (&gt;90 dias)</div><div class="card-value red" id="inad-critico">0</div><div class="card-sub">clientes</div></div>
+        <div class="card"><div class="card-label">Atenção (31–90 dias)</div><div class="card-value yellow" id="inad-atencao">0</div><div class="card-sub">clientes</div></div>
+        <div class="card"><div class="card-label">Recente (1–30 dias)</div><div class="card-value blue" id="inad-recente">0</div><div class="card-sub">clientes</div></div>
+      </div>
+
+      <div class="panel no-print">
+        <div class="panel-title" style="margin-bottom:14px">➕ Adicionar Devedor Manualmente</div>
+        <div class="form-grid">
+          <div class="form-group"><label class="form-label">Cliente</label><input class="form-control" id="dev-cliente" placeholder="Nome do cliente" list="clientes-list"></div>
+          <div class="form-group"><label class="form-label">Nr. Fatura</label><input class="form-control" id="dev-fatura" placeholder="Ex: 142886"></div>
+          <div class="form-group"><label class="form-label">Valor (R$)</label><input class="form-control" id="dev-valor" type="number" placeholder="0,00" step="0.01"></div>
+          <div class="form-group"><label class="form-label">Data Vencimento</label><input class="form-control" id="dev-venc" type="date"></div>
+          <div class="form-group"><label class="form-label">Forma Cobrança</label>
+            <select class="form-control" id="dev-forma">
+              <option value="">Selecione...</option>
+              <option>Bradesco Boleto Jaragua</option><option>Bradesco Boleto Umuarama</option>
+              <option>Carteira (Jaragua)</option><option>Seguradora (Jaragua)</option><option>Outro</option>
+            </select>
+          </div>
+          <div class="form-group"><label class="form-label">Observação</label><input class="form-control" id="dev-obs" placeholder="Opcional"></div>
+        </div>
+        <button class="btn btn-warning" onclick="addDevedor()">⚠️ Registrar Devedor</button>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <div><div class="panel-title">Lista de Inadimplentes</div><div class="panel-sub">Ordenado por dias de atraso</div></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <input class="form-control" style="width:200px" id="dev-search" placeholder="🔍 Buscar..." oninput="renderDevedores()">
+            <select class="form-control" id="dev-filtro" onchange="renderDevedores()" style="width:155px">
+              <option value="">Todos</option>
+              <option value="critico">Crítico (&gt;90d)</option>
+              <option value="atencao">Atenção (31-90d)</option>
+              <option value="recente">Recente (1-30d)</option>
+            </select>
+            <button class="btn btn-ghost btn-sm no-print" onclick="window.print()">🖨️</button>
+          </div>
+        </div>
+        <div class="scroll-table">
+          <table>
+            <thead><tr><th>Cliente</th><th>Nr. Fatura</th><th>Vencimento</th><th>Dias Atraso</th><th>Valor</th><th>Forma Cobrança</th><th>Origem</th><th>Status</th><th class="no-print">Ação</th></tr></thead>
+            <tbody id="dev-table-body"></tbody>
+          </table>
+        </div>
+        <div id="dev-empty" class="empty-state" style="display:none"><div class="empty-icon">✅</div>Nenhum devedor registrado.</div>
+      </div>
+    </div>
+
+    <!-- ============== CLIENTES ============== -->
+    <div class="page" id="page-clientes">
+      <div class="page-header">
+        <div><h1>Clientes</h1><p id="clientes-header-sub">Base de dados importada</p></div>
+        <button class="btn btn-ghost btn-sm no-print" onclick="window.print()">🖨️ Imprimir</button>
+      </div>
+      <div class="panel">
+        <div class="panel-header">
+          <div><div class="panel-title">Clientes Cadastrados</div><div class="panel-sub" id="clientes-count-sub">— registros</div></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <input class="form-control" style="width:240px" id="cli-search" placeholder="🔍 Buscar cliente ou fatura..." oninput="renderClientes()">
+            <select class="form-control" id="cli-status-filtro" onchange="renderClientes()" style="width:140px">
+              <option value="">Todos</option>
+              <option value="vencida">Vencidas</option>
+              <option value="avencer">A Vencer</option>
+            </select>
+          </div>
+        </div>
+        <div class="scroll-table">
+          <table>
+            <thead><tr><th>Cliente</th><th>CPF/CNPJ</th><th>Nr. Fatura</th><th>Emissão</th><th>Vencimento</th><th>Saldo</th><th>Par.</th><th>Forma Cobrança</th><th>Status</th></tr></thead>
+            <tbody id="cli-table-body"></tbody>
+          </table>
+        </div>
+        <div id="cli-empty" class="empty-state" style="display:none">
+          <div class="empty-icon">📂</div>
+          Nenhum cliente importado ainda.<br>
+          <button class="btn btn-primary" style="margin-top:12px" onclick="showPage('importar')">📂 Importar Planilha</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============== IMPORTAR ============== -->
+    <div class="page" id="page-importar">
+      <div class="page-header">
+        <div><h1>Importar Planilha</h1><p>Faça upload do seu arquivo Excel e atualize os dados automaticamente</p></div>
+      </div>
+
+      <!-- ÁREA DE UPLOAD -->
+      <div class="panel">
+        <div class="panel-title" style="margin-bottom:16px">📂 Upload de Arquivo</div>
+
+        <div class="upload-zone" id="upload-zone" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event)">
+          <input type="file" id="file-input" accept=".xls,.xlsx,.csv" onchange="handleFileSelect(event)">
+          <div class="upload-icon">📊</div>
+          <div class="upload-title">Arraste sua planilha aqui ou clique para selecionar</div>
+          <div class="upload-sub">Suporta arquivos <strong>.XLS</strong>, <strong>.XLSX</strong> e <strong>.CSV</strong></div>
+          <div class="upload-hint">💡 O sistema detecta automaticamente as colunas da sua planilha</div>
+        </div>
+
+        <div class="import-progress" id="import-progress">
+          <div style="font-size:13px;color:var(--muted)">Processando arquivo...</div>
+          <div class="progress-bar-wrap"><div class="progress-bar-fill" id="progress-bar" style="width:0%"></div></div>
+        </div>
+
+        <div class="import-result" id="import-result"></div>
+      </div>
+
+      <!-- MAPEAMENTO DE COLUNAS -->
+      <div class="panel" id="col-mapping-panel" style="display:none">
+        <div class="panel-header">
+          <div><div class="panel-title">🗂️ Mapeamento de Colunas</div><div class="panel-sub">Confirme quais colunas correspondem a cada campo</div></div>
+        </div>
+        <div class="form-grid" id="col-mapping-form"></div>
+        <div style="display:flex;gap:10px;margin-top:4px;flex-wrap:wrap">
+          <button class="btn btn-primary" onclick="confirmImport()">✅ Confirmar e Importar</button>
+          <button class="btn btn-ghost" onclick="cancelImport()">Cancelar</button>
+        </div>
+      </div>
+
+      <!-- PRÉVIA DOS DADOS -->
+      <div class="panel" id="preview-panel" style="display:none">
+        <div class="panel-header">
+          <div><div class="panel-title">👁️ Prévia dos Dados</div><div class="panel-sub" id="preview-sub">Primeiras linhas do arquivo</div></div>
+        </div>
+        <div class="scroll-table col-preview-table">
+          <table><thead id="preview-thead"></thead><tbody id="preview-tbody"></tbody></table>
+        </div>
+      </div>
+
+      <!-- HISTÓRICO DE IMPORTAÇÕES -->
+      <div class="panel">
+        <div class="panel-header">
+          <div><div class="panel-title">📋 Histórico de Importações</div></div>
+          <button class="btn btn-danger btn-sm" onclick="clearImportHistory()" id="clear-hist-btn" style="display:none">🗑 Limpar histórico</button>
+        </div>
+        <div id="import-history-list">
+          <div class="empty-state"><div class="empty-icon">📂</div>Nenhuma importação realizada ainda.</div>
+        </div>
+      </div>
+
+      <!-- FORMATO ESPERADO -->
+      <div class="panel">
+        <div class="panel-title" style="margin-bottom:12px">📘 Colunas Reconhecidas Automaticamente</div>
+        <p style="color:var(--muted);font-size:13px;margin-bottom:14px">O sistema tenta identificar as colunas automaticamente. Você também pode mapear manualmente durante a importação.</p>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px">
+          <div style="background:var(--surface2);border-radius:8px;padding:10px 14px;font-size:12px">
+            <div style="color:var(--accent);font-weight:600;margin-bottom:4px">Cliente / Nome</div>
+            <div style="color:var(--muted)">Cliente, Nome, Razão Social, Name</div>
+          </div>
+          <div style="background:var(--surface2);border-radius:8px;padding:10px 14px;font-size:12px">
+            <div style="color:var(--accent);font-weight:600;margin-bottom:4px">CPF / CNPJ</div>
+            <div style="color:var(--muted)">CPF, CNPJ, CPF/CNPJ, Documento</div>
+          </div>
+          <div style="background:var(--surface2);border-radius:8px;padding:10px 14px;font-size:12px">
+            <div style="color:var(--accent);font-weight:600;margin-bottom:4px">Fatura / NF</div>
+            <div style="color:var(--muted)">Nr. Fatura, Fatura, NF, Número O.S, NF-e</div>
+          </div>
+          <div style="background:var(--surface2);border-radius:8px;padding:10px 14px;font-size:12px">
+            <div style="color:var(--accent);font-weight:600;margin-bottom:4px">Emissão</div>
+            <div style="color:var(--muted)">Emissão, Emissao, Data Emissão, Dt Emissão</div>
+          </div>
+          <div style="background:var(--surface2);border-radius:8px;padding:10px 14px;font-size:12px">
+            <div style="color:var(--accent);font-weight:600;margin-bottom:4px">Vencimento</div>
+            <div style="color:var(--muted)">Vencimento, Venc, Data Venc, Due Date</div>
+          </div>
+          <div style="background:var(--surface2);border-radius:8px;padding:10px 14px;font-size:12px">
+            <div style="color:var(--accent);font-weight:600;margin-bottom:4px">Valor / Saldo</div>
+            <div style="color:var(--muted)">Valor, Saldo, Valor Dpl, Valor Total</div>
+          </div>
+          <div style="background:var(--surface2);border-radius:8px;padding:10px 14px;font-size:12px">
+            <div style="color:var(--accent);font-weight:600;margin-bottom:4px">Parcela</div>
+            <div style="color:var(--muted)">Par., Parcela, Parc</div>
+          </div>
+          <div style="background:var(--surface2);border-radius:8px;padding:10px 14px;font-size:12px">
+            <div style="color:var(--accent);font-weight:600;margin-bottom:4px">Forma Cobrança</div>
+            <div style="color:var(--muted)">Forma Cobrança, Forma, Cobrança, Payment</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- MODAL EDITAR -->
+<div class="modal-overlay" id="edit-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">✏️ Editar Lançamento</div>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="form-grid">
+      <div class="form-group"><label class="form-label">Cliente</label><input class="form-control" id="edit-cliente"></div>
+      <div class="form-group"><label class="form-label">Nr. Fatura</label><input class="form-control" id="edit-fatura"></div>
+      <div class="form-group"><label class="form-label">Valor (R$)</label><input class="form-control" id="edit-valor" type="number" step="0.01"></div>
+      <div class="form-group"><label class="form-label">Data</label><input class="form-control" id="edit-data" type="date"></div>
+      <div class="form-group" style="grid-column:1/-1"><label class="form-label">Obs</label><input class="form-control" id="edit-obs"></div>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:16px;justify-content:flex-end">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancelar</button>
+      <button class="btn btn-primary" onclick="saveEdit()">💾 Salvar</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- ================================================================
+     JAVASCRIPT
+================================================================ -->
+<script>
+// ── Storage ──────────────────────────────────────────────────────
+const KEY_CLIENTES   = 'fd_clientes';
+const KEY_REC        = 'fd_recebidos';
+const KEY_DEV        = 'fd_devedores';
+const KEY_IMP_HIST   = 'fd_import_history';
+const KEY_LAST_IMP   = 'fd_last_import';
+
+function load(k)      { try { return JSON.parse(localStorage.getItem(k)||'[]'); } catch { return []; } }
+function save(k,v)    { localStorage.setItem(k, JSON.stringify(v)); }
+function loadObj(k,d) { try { return JSON.parse(localStorage.getItem(k)||'null') || d; } catch { return d; } }
+
+let CLIENTES_DATA  = load(KEY_CLIENTES);
+let recebidos      = load(KEY_REC);
+let devedores      = load(KEY_DEV);
+let importHistory  = load(KEY_IMP_HIST);
+let importHistory_  = load(KEY_IMP_HIST);
+
+// ── Upload state ─────────────────────────────────────────────────
+let rawWorkbook = null;
+let rawSheetData = [];   // array of arrays (rows)
+let rawHeaders = [];
+let pendingMapping = {};
+
+// ── Helpers ──────────────────────────────────────────────────────
+function today()     { const t=new Date(); t.setHours(0,0,0,0); return t; }
+function diffDays(d) { return Math.floor((today()-d)/86400000); }
+function fmtBRL(v)   { return 'R$ '+parseFloat(v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function fmtDate(iso){ if(!iso) return '—'; const [y,m,d]=iso.split('-'); return `${d}/${m}/${y}`; }
+function isoFromBR(s){
+  if(!s||s==='—') return null;
+  s = s.trim();
+  // dd/mm/yyyy
+  const m1 = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if(m1) return `${m1[3]}-${m1[2].padStart(2,'0')}-${m1[1].padStart(2,'0')}`;
+  // yyyy-mm-dd
+  if(/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  // Excel serial date
+  const n = parseFloat(s);
+  if(!isNaN(n) && n > 1000) {
+    const d = new Date(Date.UTC(1900,0,1) + (n-2)*86400000);
+    return d.toISOString().split('T')[0];
+  }
+  return null;
+}
+function parseDateISO(iso){
+  if(!iso) return null;
+  const [y,m,d]=iso.split('-');
+  return new Date(+y,+m-1,+d);
+}
+function showToast(msg, col='var(--green)'){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.style.borderColor=col; t.style.display='block';
+  clearTimeout(t._timer); t._timer=setTimeout(()=>t.style.display='none',3000);
+}
+function closeModal(){ document.getElementById('edit-modal').classList.remove('show'); }
+
+let editType='', editIdx=-1;
+
+// ── Navigation ───────────────────────────────────────────────────
+function showPage(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  const map={dashboard:'Dashboard',recebidos:'Recebidos',inadimplentes:'Inadimplentes',clientes:'Clientes',importar:'Importar'};
+  document.querySelectorAll('.nav-item').forEach(n=>{
+    if(n.textContent.trim().includes(map[id])) n.classList.add('active');
+  });
+  if(id==='dashboard')    renderDashboard();
+  if(id==='recebidos')    renderRecebidos();
+  if(id==='inadimplentes')renderDevedores();
+  if(id==='clientes')     renderClientes();
+  if(id==='importar')     renderImportHistory();
+}
+
+// ── Datalist ─────────────────────────────────────────────────────
+function buildClientesList(){
+  const names = [...new Set(CLIENTES_DATA.map(c=>c.cliente).filter(Boolean))].sort();
+  document.getElementById('clientes-list').innerHTML = names.map(n=>`<option value="${n}">`).join('');
+}
+
+// ── TODAY DATE ───────────────────────────────────────────────────
+function setTodayDate(){
+  const s=today().toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric'});
+  document.getElementById('today-date').textContent=s;
+  const iso=today().toISOString().split('T')[0];
+  document.getElementById('rec-data').value=iso;
+  document.getElementById('dev-venc').value=iso;
+}
+
+// ── LAST IMPORT BADGE ────────────────────────────────────────────
+function updateLastImportBadge(){
+  const info = loadObj(KEY_LAST_IMP,null);
+  const el = document.getElementById('last-import-info');
+  if(info){ el.style.display='inline-flex'; document.getElementById('last-import-text').textContent=`Importado: ${info.filename} (${info.date})`; }
+  else el.style.display='none';
+}
+
+// ================================================================
+// RECEBIDOS
+// ================================================================
+function addRecebido(){
+  const c=document.getElementById('rec-cliente').value.trim();
+  const f=document.getElementById('rec-fatura').value.trim();
+  const v=parseFloat(document.getElementById('rec-valor').value);
+  const d=document.getElementById('rec-data').value;
+  const forma=document.getElementById('rec-forma').value;
+  const obs=document.getElementById('rec-obs').value.trim();
+  if(!c||isNaN(v)||!d){showToast('Preencha cliente, valor e data!','var(--red)');return;}
+  recebidos.push({cliente:c,fatura:f,valor:v,data:d,forma,obs,id:Date.now()});
+  save(KEY_REC,recebidos);
+  ['rec-cliente','rec-fatura','rec-valor','rec-obs'].forEach(id=>document.getElementById(id).value='');
+  renderRecebidos(); updateDashKPIs();
+  showToast('✅ Recebimento salvo!');
+}
+function deleteRecebido(idx){
+  if(!confirm('Remover este lançamento?'))return;
+  recebidos.splice(idx,1); save(KEY_REC,recebidos);
+  renderRecebidos(); updateDashKPIs();
+  showToast('Removido.','var(--muted)');
+}
+function editRecebido(idx){
+  const r=recebidos[idx];
+  document.getElementById('edit-cliente').value=r.cliente;
+  document.getElementById('edit-fatura').value=r.fatura||'';
+  document.getElementById('edit-valor').value=r.valor;
+  document.getElementById('edit-data').value=r.data;
+  document.getElementById('edit-obs').value=r.obs||'';
+  editType='rec'; editIdx=idx;
+  document.getElementById('edit-modal').classList.add('show');
+}
+function saveEdit(){
+  if(editType==='rec'&&editIdx>=0){
+    recebidos[editIdx].cliente=document.getElementById('edit-cliente').value;
+    recebidos[editIdx].fatura=document.getElementById('edit-fatura').value;
+    recebidos[editIdx].valor=parseFloat(document.getElementById('edit-valor').value)||0;
+    recebidos[editIdx].data=document.getElementById('edit-data').value;
+    recebidos[editIdx].obs=document.getElementById('edit-obs').value;
+    save(KEY_REC,recebidos); renderRecebidos(); updateDashKPIs();
+  } else if(editType==='dev'&&editIdx>=0){
+    devedores[editIdx].cliente=document.getElementById('edit-cliente').value;
+    devedores[editIdx].fatura=document.getElementById('edit-fatura').value;
+    devedores[editIdx].valor=parseFloat(document.getElementById('edit-valor').value)||0;
+    devedores[editIdx].venc=document.getElementById('edit-data').value;
+    devedores[editIdx].obs=document.getElementById('edit-obs').value;
+    save(KEY_DEV,devedores); renderDevedores(); updateDashKPIs();
+  }
+  closeModal(); showToast('✅ Atualizado!');
+}
+function renderRecebidos(){
+  const search=(document.getElementById('rec-search').value||'').toLowerCase();
+  const mesFiltro=document.getElementById('rec-mes-filtro').value;
+  let filtered=recebidos.filter(r=>{
+    const ok=r.cliente.toLowerCase().includes(search)||(r.fatura||'').includes(search);
+    const mes=mesFiltro?r.data.slice(0,7)===mesFiltro:true;
+    return ok&&mes;
+  }).sort((a,b)=>b.data.localeCompare(a.data));
+  const total=filtered.reduce((s,r)=>s+r.valor,0);
+  document.getElementById('rec-sum-valor').textContent=fmtBRL(total);
+  document.getElementById('rec-sum-count').textContent=filtered.length;
+  const tbody=document.getElementById('rec-table-body');
+  document.getElementById('rec-empty').style.display=filtered.length?'none':'block';
+  tbody.innerHTML=filtered.map(r=>{
+    const origIdx=recebidos.indexOf(r);
+    return `<tr>
+      <td>${fmtDate(r.data)}</td><td>${r.cliente}</td><td>${r.fatura||'—'}</td>
+      <td><strong style="color:var(--green)">${fmtBRL(r.valor)}</strong></td>
+      <td>${r.forma||'—'}</td><td style="color:var(--muted)">${r.obs||'—'}</td>
+      <td style="display:flex;gap:4px">
+        <button class="btn btn-ghost btn-sm" onclick="editRecebido(${origIdx})">✏️</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteRecebido(${origIdx})">🗑</button>
+      </td></tr>`;
+  }).join('');
+  // month filter
+  const meses=[...new Set(recebidos.map(r=>r.data.slice(0,7)))].sort().reverse();
+  const sel=document.getElementById('rec-mes-filtro');
+  const cur=sel.value;
+  sel.innerHTML='<option value="">Todos os meses</option>'+meses.map(m=>`<option value="${m}"${m===cur?' selected':''}>${m}</option>`).join('');
+}
+
+// ================================================================
+// DEVEDORES
+// ================================================================
+function addDevedor(){
+  const c=document.getElementById('dev-cliente').value.trim();
+  const f=document.getElementById('dev-fatura').value.trim();
+  const v=parseFloat(document.getElementById('dev-valor').value)||0;
+  const venc=document.getElementById('dev-venc').value;
+  const forma=document.getElementById('dev-forma').value;
+  const obs=document.getElementById('dev-obs').value.trim();
+  if(!c||!venc){showToast('Preencha cliente e vencimento!','var(--red)');return;}
+  devedores.push({cliente:c,fatura:f,valor:v,venc,forma,obs,origem:'manual',id:Date.now()});
+  save(KEY_DEV,devedores);
+  ['dev-cliente','dev-fatura','dev-valor','dev-obs'].forEach(id=>document.getElementById(id).value='');
+  renderDevedores(); updateDashKPIs();
+  showToast('⚠️ Devedor registrado!','var(--yellow)');
+}
+function deleteDevedor(idx){
+  if(!confirm('Remover?'))return;
+  devedores.splice(idx,1); save(KEY_DEV,devedores);
+  renderDevedores(); updateDashKPIs();
+  showToast('Removido.','var(--muted)');
+}
+function editDevedor(idx){
+  const d=devedores[idx];
+  document.getElementById('edit-cliente').value=d.cliente;
+  document.getElementById('edit-fatura').value=d.fatura||'';
+  document.getElementById('edit-valor').value=d.valor||0;
+  document.getElementById('edit-data').value=d.venc||'';
+  document.getElementById('edit-obs').value=d.obs||'';
+  editType='dev'; editIdx=idx;
+  document.getElementById('edit-modal').classList.add('show');
+}
+function marcarRecebido(idx){
+  const d=devedores[idx];
+  const iso=today().toISOString().split('T')[0];
+  recebidos.push({cliente:d.cliente,fatura:d.fatura,valor:d.valor,data:iso,forma:d.forma,obs:'[pago — era devedor]',id:Date.now()});
+  devedores.splice(idx,1);
+  save(KEY_REC,recebidos); save(KEY_DEV,devedores);
+  renderDevedores(); renderRecebidos(); updateDashKPIs();
+  showToast('✅ Marcado como recebido!');
+}
+function renderDevedores(){
+  const search=(document.getElementById('dev-search').value||'').toLowerCase();
+  const filtro=document.getElementById('dev-filtro').value;
+  const t=today();
+  const enriched=devedores.map((d,origIdx)=>{
+    const vd=parseDateISO(d.venc);
+    const dias=vd?diffDays(vd):0;
+    return {...d,dias,origIdx};
+  });
+  document.getElementById('inad-critico').textContent=enriched.filter(d=>d.dias>90).length;
+  document.getElementById('inad-atencao').textContent=enriched.filter(d=>d.dias>=31&&d.dias<=90).length;
+  document.getElementById('inad-recente').textContent=enriched.filter(d=>d.dias>=1&&d.dias<=30).length;
+  let filtered=enriched.filter(d=>{
+    const ok=d.cliente.toLowerCase().includes(search)||(d.fatura||'').includes(search);
+    if(!ok)return false;
+    if(filtro==='critico') return d.dias>90;
+    if(filtro==='atencao') return d.dias>=31&&d.dias<=90;
+    if(filtro==='recente') return d.dias>=1&&d.dias<=30;
+    return true;
+  }).sort((a,b)=>b.dias-a.dias);
+  const tbody=document.getElementById('dev-table-body');
+  document.getElementById('dev-empty').style.display=filtered.length?'none':'block';
+  tbody.innerHTML=filtered.map(d=>{
+    const diasClass=d.dias>90?'days-critical':d.dias>=31?'days-warning':'days-ok';
+    const badge=d.dias>90?'<span class="badge badge-red">CRÍTICO</span>':d.dias>=31?'<span class="badge badge-yellow">ATENÇÃO</span>':'<span class="badge badge-blue">RECENTE</span>';
+    const origem=d.origem==='planilha'?'<span class="badge badge-blue">Planilha</span>':'<span class="badge" style="background:var(--surface2);color:var(--muted);border:1px solid var(--border)">Manual</span>';
+    return `<tr>
+      <td>${d.cliente}</td><td>${d.fatura||'—'}</td><td>${fmtDate(d.venc)}</td>
+      <td class="${diasClass}">${d.dias>0?d.dias+' dias':'Em dia'}</td>
+      <td>${d.valor?fmtBRL(d.valor):'—'}</td><td>${d.forma||'—'}</td>
+      <td>${origem}</td><td>${badge}</td>
+      <td style="display:flex;gap:4px;flex-wrap:wrap">
+        <button class="btn btn-success btn-sm" onclick="marcarRecebido(${d.origIdx})" title="Marcar como pago">✔</button>
+        <button class="btn btn-ghost btn-sm" onclick="editDevedor(${d.origIdx})">✏️</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteDevedor(${d.origIdx})">🗑</button>
+      </td></tr>`;
+  }).join('');
+}
+
+// ================================================================
+// CLIENTES
+// ================================================================
+function renderClientes(){
+  const search=(document.getElementById('cli-search').value||'').toLowerCase();
+  const sfiltro=document.getElementById('cli-status-filtro').value;
+  const t=today();
+  let filtered=CLIENTES_DATA.filter(c=>{
+    const ok=c.cliente.toLowerCase().includes(search)||(c.fatura||'').includes(search)||(c.cpfcnpj||'').includes(search);
+    if(!ok)return false;
+    if(sfiltro){
+      const vd=parseDateISO(c.vencimento);
+      const dias=vd?diffDays(vd):0;
+      if(sfiltro==='vencida'&&dias<=0)return false;
+      if(sfiltro==='avencer'&&dias>0)return false;
+    }
+    return true;
+  });
+  document.getElementById('clientes-count-sub').textContent=filtered.length+' de '+CLIENTES_DATA.length+' registros';
+  document.getElementById('clientes-header-sub').textContent=CLIENTES_DATA.length+' clientes importados';
+  const tbody=document.getElementById('cli-table-body');
+  const empty=document.getElementById('cli-empty');
+  if(CLIENTES_DATA.length===0){tbody.innerHTML='';empty.style.display='block';return;}
+  empty.style.display='none';
+  tbody.innerHTML=filtered.map(c=>{
+    const vd=parseDateISO(c.vencimento);
+    let statusHtml='<span class="badge" style="background:var(--surface2);color:var(--muted);border:1px solid var(--border)">—</span>';
+    if(vd){
+      const dias=diffDays(vd);
+      if(dias>90) statusHtml=`<span class="badge badge-red">Venc. há ${dias}d</span>`;
+      else if(dias>0) statusHtml=`<span class="badge badge-yellow">Venc. há ${dias}d</span>`;
+      else if(dias===0) statusHtml=`<span class="badge badge-yellow">Vence hoje</span>`;
+      else statusHtml=`<span class="badge badge-blue">Vence em ${-dias}d</span>`;
+    }
+    return `<tr>
+      <td>${c.cliente}</td><td style="color:var(--muted)">${c.cpfcnpj||'—'}</td>
+      <td>${c.fatura||'—'}</td><td>${c.emissao||'—'}</td><td>${c.vencimento?fmtDate(c.vencimento):'—'}</td>
+      <td>${c.saldo?fmtBRL(c.saldo):'—'}</td><td>${c.par||'—'}</td>
+      <td>${c.forma||'—'}</td><td>${statusHtml}</td></tr>`;
+  }).join('');
+}
+
+// ================================================================
+// DASHBOARD
+// ================================================================
+function updateDashKPIs(){
+  const totalRec=recebidos.reduce((s,r)=>s+r.valor,0);
+  const totalDev=devedores.reduce((s,d)=>s+(d.valor||0),0);
+  document.getElementById('dc-recebido').textContent=fmtBRL(totalRec);
+  document.getElementById('dc-recebido-sub').textContent=recebidos.length+' lançamentos';
+  document.getElementById('dc-saldo-dev').textContent=fmtBRL(totalDev);
+  document.getElementById('dc-saldo-dev-sub').textContent=devedores.length+' inadimplentes';
+}
+function renderDashboard(){
+  const t=today();
+  let vencidas=0, aVencer=0;
+  const clienteCounts={};
+  CLIENTES_DATA.forEach(c=>{
+    const vd=parseDateISO(c.vencimento);
+    if(!vd)return;
+    const dias=diffDays(vd);
+    if(dias>0){ vencidas++; clienteCounts[c.cliente]=(clienteCounts[c.cliente]||{count:0,maxDias:0}); clienteCounts[c.cliente].count++; if(dias>clienteCounts[c.cliente].maxDias)clienteCounts[c.cliente].maxDias=dias; }
+    else if(dias>=-30) aVencer++;
+  });
+  document.getElementById('dc-total').textContent=CLIENTES_DATA.length;
+  document.getElementById('dc-total-sub').textContent='registros importados';
+  document.getElementById('dc-vencidas').textContent=vencidas;
+  document.getElementById('dc-vencidas-sub').textContent='faturas em atraso';
+  document.getElementById('dc-avencer').textContent=aVencer;
+  document.getElementById('dc-avencer-sub').textContent='vencem em 30 dias';
+  updateDashKPIs();
+  updateLastImportBadge();
+
+  // Top clientes
+  const sorted=Object.entries(clienteCounts).sort((a,b)=>b[1].maxDias-a[1].maxDias).slice(0,8);
+  document.getElementById('top-clients-table').innerHTML=sorted.length?sorted.map(([name,info])=>`
+    <tr><td style="font-size:12px">${name.substring(0,35)}${name.length>35?'…':''}</td>
+    <td><span class="badge badge-red">${info.count}</span></td>
+    <td class="days-critical">${info.maxDias}d</td></tr>
+  `).join(''):'<tr><td colspan="3" style="color:var(--muted);text-align:center;padding:16px">Sem dados</td></tr>';
+
+  // Próximos vencimentos
+  const proximos=CLIENTES_DATA.filter(c=>{
+    const vd=parseDateISO(c.vencimento);
+    if(!vd)return false;
+    const dias=diffDays(vd);
+    return dias>=-30&&dias<=0;
+  }).sort((a,b)=>{const da=parseDateISO(a.vencimento),db=parseDateISO(b.vencimento);return da-db;}).slice(0,10);
+  document.getElementById('venc-proximos-table').innerHTML=proximos.length?proximos.map(c=>{
+    const vd=parseDateISO(c.vencimento);
+    const dias=diffDays(vd);
+    const badge=dias===0?'<span class="badge badge-yellow">Hoje</span>':dias<0?`<span class="badge badge-blue">Em ${-dias}d</span>`:'<span class="badge badge-red">Vencida</span>';
+    return `<tr><td style="font-size:12px">${c.cliente.substring(0,32)}${c.cliente.length>32?'…':''}</td><td>${fmtDate(c.vencimento)}</td><td>${badge}</td></tr>`;
+  }).join(''):'<tr><td colspan="3" style="color:var(--muted);text-align:center;padding:16px">Sem vencimentos próximos</td></tr>';
+}
+
+// ================================================================
+// UPLOAD & IMPORTAÇÃO
+// ================================================================
+function handleDragOver(e){e.preventDefault();document.getElementById('upload-zone').classList.add('drag-over');}
+function handleDragLeave(e){document.getElementById('upload-zone').classList.remove('drag-over');}
+function handleDrop(e){
+  e.preventDefault();
+  document.getElementById('upload-zone').classList.remove('drag-over');
+  const file=e.dataTransfer.files[0];
+  if(file)processFile(file);
+}
+function handleFileSelect(e){
+  const file=e.target.files[0];
+  if(file)processFile(file);
+}
+
+function processFile(file){
+  const ext=file.name.split('.').pop().toLowerCase();
+  if(!['xls','xlsx','csv'].includes(ext)){
+    showResult('error','❌ Formato não suportado. Use .xls, .xlsx ou .csv');
+    return;
+  }
+  showProgress(true);
+  const reader=new FileReader();
+  reader.onload=function(e){
+    try{
+      animateProgress(0,60,300,()=>{
+        let wb;
+        if(ext==='csv'){
+          wb=XLSX.read(e.target.result,{type:'string'});
+        } else {
+          wb=XLSX.read(new Uint8Array(e.target.result),{type:'array'});
+        }
+        rawWorkbook=wb;
+        const wsName=wb.SheetNames[0];
+        const ws=wb.Sheets[wsName];
+        const json=XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:false});
+        rawSheetData=json;
+
+        // Find header row (first row with multiple non-empty cells)
+        let headerRow=0;
+        for(let i=0;i<Math.min(10,json.length);i++){
+          const nonEmpty=json[i].filter(c=>c&&c.toString().trim()).length;
+          if(nonEmpty>=3){headerRow=i;break;}
+        }
+        rawHeaders=json[headerRow].map(h=>(h||'').toString().trim());
+
+        animateProgress(60,100,300,()=>{
+          showProgress(false);
+          showPreview(json,headerRow);
+          showColumnMapping(file.name);
+        });
+      });
+    }catch(err){
+      showProgress(false);
+      showResult('error','❌ Erro ao ler arquivo: '+err.message);
+    }
+  };
+  if(ext==='csv') reader.readAsText(file,'UTF-8');
+  else reader.readAsArrayBuffer(file);
+}
+
+function animateProgress(from,to,ms,cb){
+  const steps=20,step=(to-from)/steps,interval=ms/steps;
+  let cur=from;
+  const bar=document.getElementById('progress-bar');
+  const t=setInterval(()=>{
+    cur+=step;
+    bar.style.width=Math.min(cur,to)+'%';
+    if(cur>=to){clearInterval(t);if(cb)cb();}
+  },interval);
+}
+function showProgress(show){
+  document.getElementById('import-progress').style.display=show?'block':'none';
+  if(show)document.getElementById('progress-bar').style.width='0%';
+}
+function showResult(type,msg){
+  const el=document.getElementById('import-result');
+  el.style.display='block'; el.className='import-result '+type;
+  el.innerHTML=msg;
+}
+
+// COLUNA MAPPING
+const FIELD_DEFS=[
+  {key:'cliente',label:'Cliente / Nome',       aliases:['cliente','nome','razão social','razao social','name','tomador']},
+  {key:'cpfcnpj',label:'CPF / CNPJ',           aliases:['cpf/cnpj','cpf','cnpj','documento','doc']},
+  {key:'fatura', label:'Nr. Fatura / OS',       aliases:['nr. fatura','fatura','nf','número o.s','numero o.s','número nf-e','nr fatura','order','os','invoice']},
+  {key:'emissao',label:'Data Emissão',          aliases:['emissão','emissao','data emissão','data emissao','dt emissão','dt emissao','issue date']},
+  {key:'par',    label:'Parcela',               aliases:['par.','par','parcela','parc','installment']},
+  {key:'vencimento',label:'Vencimento',         aliases:['vencimento','venc','data venc','data vencimento','dt venc','due date','venc.']},
+  {key:'saldo',  label:'Valor / Saldo',         aliases:['saldo','valor','valor dpl','valor total','amount','value','total']},
+  {key:'forma',  label:'Forma Cobrança',        aliases:['forma cobrança','forma cobranca','forma','cobrança','cobranca','payment','pagamento']},
+  {key:'emp',    label:'Emp (opcional)',         aliases:['emp','empresa']},
+  {key:'nfse',   label:'Nr NFS-e (opcional)',    aliases:['número nfs-e','nfse','nfs-e']},
+];
+
+function autoMap(headers){
+  const mapping={};
+  FIELD_DEFS.forEach(f=>{
+    const h=headers.find(h=>f.aliases.some(a=>h.toLowerCase().trim()===a.toLowerCase()));
+    if(h) mapping[f.key]=h;
+  });
+  return mapping;
+}
+
+function showColumnMapping(filename){
+  pendingMapping=autoMap(rawHeaders);
+  const panel=document.getElementById('col-mapping-panel');
+  panel.style.display='block';
+  const form=document.getElementById('col-mapping-form');
+  const opts=['<option value="">(não mapear)</option>',...rawHeaders.map(h=>`<option value="${h}">${h}</option>`)].join('');
+  form.innerHTML=FIELD_DEFS.map(f=>`
+    <div class="form-group">
+      <label class="form-label">${f.label}</label>
+      <select class="form-control" id="map-${f.key}">${opts.replace(`value="${pendingMapping[f.key]||''}"`,`value="${pendingMapping[f.key]||''}" selected`)}</select>
+    </div>
+  `).join('');
+  // set selected
+  FIELD_DEFS.forEach(f=>{
+    const sel=document.getElementById('map-'+f.key);
+    if(sel&&pendingMapping[f.key])sel.value=pendingMapping[f.key];
+  });
+  panel.dataset.filename=filename;
+}
+
+function confirmImport(){
+  // Read mapping from form
+  const mapping={};
+  FIELD_DEFS.forEach(f=>{
+    const val=document.getElementById('map-'+f.key)?.value||'';
+    if(val)mapping[f.key]=val;
+  });
+  if(!mapping.cliente&&!mapping.fatura){
+    showToast('Mapeie pelo menos Cliente ou Fatura!','var(--red)');
+    return;
+  }
+
+  // Find header row index
+  let headerRowIdx=0;
+  for(let i=0;i<Math.min(10,rawSheetData.length);i++){
+    const nonEmpty=rawSheetData[i].filter(c=>c&&c.toString().trim()).length;
+    if(nonEmpty>=3){headerRowIdx=i;break;}
+  }
+  const headers=rawSheetData[headerRowIdx].map(h=>(h||'').toString().trim());
+
+  // Build col index map
+  const colIdx={};
+  Object.entries(mapping).forEach(([field,header])=>{
+    colIdx[field]=headers.indexOf(header);
+  });
+
+  const imported=[];
+  for(let i=headerRowIdx+1;i<rawSheetData.length;i++){
+    const row=rawSheetData[i];
+    const get=f=>colIdx[f]!=null&&colIdx[f]>=0?((row[colIdx[f]]||'').toString().trim()):'';
+    const cliente=get('cliente');
+    const fatura=get('fatura');
+    if(!cliente&&!fatura)continue; // skip empty rows
+    const rawVenc=get('vencimento');
+    const rawEmis=get('emissao');
+    const rawSaldo=get('saldo');
+    let saldo=parseFloat(rawSaldo.replace(/[^\d,.-]/g,'').replace(',','.'))||0;
+    imported.push({
+      cliente,
+      cpfcnpj:get('cpfcnpj'),
+      fatura,
+      emissao:isoFromBR(rawEmis)||rawEmis,
+      par:get('par'),
+      vencimento:isoFromBR(rawVenc)||null,
+      saldo,
+      forma:get('forma'),
+      emp:get('emp'),
+      nfse:get('nfse'),
+    });
+  }
+
+  if(imported.length===0){
+    showResult('error','❌ Nenhuma linha válida encontrada. Verifique o mapeamento.');
+    return;
+  }
+
+  // Save
+  CLIENTES_DATA=imported;
+  save(KEY_CLIENTES,CLIENTES_DATA);
+
+  const now=new Date().toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+  const filename=document.getElementById('col-mapping-panel').dataset.filename||'planilha';
+
+  // History
+  importHistory=load(KEY_IMP_HIST);
+  importHistory.unshift({filename,date:now,count:imported.length,id:Date.now()});
+  if(importHistory.length>10)importHistory=importHistory.slice(0,10);
+  save(KEY_IMP_HIST,importHistory);
+  localStorage.setItem(KEY_LAST_IMP,JSON.stringify({filename,date:now}));
+
+  // Hide mapping panel
+  document.getElementById('col-mapping-panel').style.display='none';
+  document.getElementById('preview-panel').style.display='none';
+
+  showResult('success',`✅ <strong>${imported.length} registros importados</strong> com sucesso de <em>${filename}</em>!<br>
+    <span style="color:var(--muted);font-size:12px">Os dados substituíram a base anterior. Recebidos e inadimplentes manuais foram mantidos.</span>
+    <div style="margin-top:10px">
+      <button class="btn btn-primary btn-sm" onclick="showPage('clientes')">👥 Ver Clientes</button>
+      <button class="btn btn-ghost btn-sm" style="margin-left:8px" onclick="showPage('dashboard')">🏠 Dashboard</button>
+    </div>`);
+
+  buildClientesList();
+  renderImportHistory();
+  updateLastImportBadge();
+  showToast(`✅ ${imported.length} registros importados!`);
+
+  // Reset file input
+  document.getElementById('file-input').value='';
+}
+
+function cancelImport(){
+  document.getElementById('col-mapping-panel').style.display='none';
+  document.getElementById('preview-panel').style.display='none';
+  document.getElementById('import-result').style.display='none';
+  rawSheetData=[]; rawHeaders=[];
+}
+
+function showPreview(json,headerRow){
+  const panel=document.getElementById('preview-panel');
+  panel.style.display='block';
+  const headers=json[headerRow]||[];
+  document.getElementById('preview-sub').textContent=`${json.length-headerRow-1} linhas encontradas — mostrando as primeiras 8`;
+  document.getElementById('preview-thead').innerHTML='<tr>'+headers.map(h=>`<th>${h||'—'}</th>`).join('')+'</tr>';
+  const rows=json.slice(headerRow+1,headerRow+9);
+  document.getElementById('preview-tbody').innerHTML=rows.map(r=>'<tr>'+headers.map((_,i)=>`<td style="font-size:12px;white-space:nowrap">${(r[i]||'').toString().substring(0,40)}</td>`).join('')+'</tr>').join('');
+}
+
+function renderImportHistory(){
+  importHistory=load(KEY_IMP_HIST);
+  const el=document.getElementById('import-history-list');
+  const btn=document.getElementById('clear-hist-btn');
+  if(!importHistory.length){
+    el.innerHTML='<div class="empty-state"><div class="empty-icon">📂</div>Nenhuma importação realizada ainda.</div>';
+    btn.style.display='none'; return;
+  }
+  btn.style.display='inline-flex';
+  el.innerHTML=`<div class="table-wrap"><table>
+    <thead><tr><th>Arquivo</th><th>Data</th><th>Registros</th><th>Ação</th></tr></thead>
+    <tbody>${importHistory.map(h=>`<tr>
+      <td>📊 ${h.filename}</td><td style="color:var(--muted)">${h.date}</td>
+      <td><span class="badge badge-green">${h.count}</span></td>
+      <td><button class="btn btn-ghost btn-sm" onclick="restoreImport(${h.id})">↩ Restaurar</button></td>
+    </tr>`).join('')}</tbody>
+  </table></div>`;
+}
+
+function clearImportHistory(){
+  if(!confirm('Limpar histórico de importações?'))return;
+  save(KEY_IMP_HIST,[]);
+  renderImportHistory();
+  showToast('Histórico limpo.','var(--muted)');
+}
+
+// ================================================================
+// INIT
+// ================================================================
+setTodayDate();
+buildClientesList();
+renderDashboard();
+</script>
+</body>
+</html>
